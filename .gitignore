@@ -1,0 +1,8 @@
+# ClipSave
+
+# Настройки IDE (создаются GoLand/VS Code локально)
+/.idea/
+/.vscode/
+
+# Образ exe
+/ClipSave/
