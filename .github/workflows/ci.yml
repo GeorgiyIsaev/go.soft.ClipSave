@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    name: Windows (без cgo)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        shell: pwsh
+        run: |
+          $files = gofmt -l .
+          if ($files) { Write-Output $files; exit 1 }
+      - name: vet
+        run: go vet -tags purego ./...
+      - name: test
+        run: go test -tags purego ./...
+      - name: build
+        run: go build -tags purego -ldflags "-H windowsgui -s -w" -o ClipSave.exe ./cmd
+
+  linux:
+    name: Linux (X11, GTK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # systray на Linux собирается только с cgo и этими библиотеками.
+      - name: Зависимости systray
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev
+      - name: vet
+        run: go vet -tags purego ./...
+      - name: test
+        run: go test -tags purego ./...
+      - name: build
+        run: go build -tags purego -o ClipSave ./cmd
