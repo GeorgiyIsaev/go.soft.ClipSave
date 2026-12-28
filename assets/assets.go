@@ -1,5 +1,5 @@
-// Package clipsave хранит встроенные ресурсы приложения: значки для трея.
-package clipsave
+// Package assets хранит встроенные ресурсы приложения: значки для трея.
+package assets
 
 import _ "embed"
 

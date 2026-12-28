@@ -17,10 +17,10 @@ BACKUP := $(BINARY)~
 .PHONY: build icon run test vet clean
 
 # Ресурсы с иконкой exe-файла (.syso) уже лежат в cmd/; цель нужна после
-# изменения icon.ico.
+# изменения assets/icon.ico.
 icon:
-	go run github.com/akavel/rsrc@latest -arch amd64 -ico icon.ico -o cmd/rsrc_windows_amd64.syso
-	go run github.com/akavel/rsrc@latest -arch arm64 -ico icon.ico -o cmd/rsrc_windows_arm64.syso
+	go run github.com/akavel/rsrc@latest -arch amd64 -ico assets/icon.ico -o cmd/rsrc_windows_amd64.syso
+	go run github.com/akavel/rsrc@latest -arch arm64 -ico assets/icon.ico -o cmd/rsrc_windows_arm64.syso
 
 build:
 	go build -tags $(TAGS) -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd

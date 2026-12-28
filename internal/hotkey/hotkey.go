@@ -36,16 +36,19 @@ type pressTracker struct {
 }
 
 func (p *pressTracker) keyDown(now time.Time) bool {
-	if !p.lastUp.IsZero() && now.Sub(p.lastUp) < repeatGap {
-		p.lastUp = time.Time{}
-		p.lastDown = now
+	recentUp := !p.lastUp.IsZero() && now.Sub(p.lastUp) < repeatGap
+	p.lastUp = time.Time{}
+
+	if recentUp {
+		// X11 присылает автоповтор как KeyUp и сразу за ним KeyDown.
 		p.held = true
+		p.lastDown = now
 		return false
 	}
 
-	p.lastUp = time.Time{}
+	// Автоповтор зажатой клавиши (Windows): KeyDown без KeyUp. Если KeyUp
+	// потерялся, разрыв больше holdExpiry считается новым нажатием.
 	if p.held && now.Sub(p.lastDown) < holdExpiry {
-		// Повторный KeyDown зажатой клавиши (автоповтор Windows).
 		p.lastDown = now
 		return false
 	}
@@ -89,7 +92,7 @@ func Start(logger *log.Logger, onCopy func()) (*Watcher, error) {
 		}
 		return w, nil
 	case <-time.After(startTimeout):
-		hook.End()
+		w.Stop()
 		return nil, ErrHookUnavailable
 	}
 }

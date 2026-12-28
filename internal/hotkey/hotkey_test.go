@@ -1,8 +1,13 @@
 package hotkey
 
 import (
+	"errors"
+	"io"
+	"log"
 	"testing"
 	"time"
+
+	hook "github.com/robotn/gohook"
 )
 
 func TestCtrlPressedAcceptsBothCtrlKeys(t *testing.T) {
@@ -86,6 +91,42 @@ func TestPressTrackerRecoversAfterMissedKeyUp(t *testing.T) {
 	// Пауза больше holdExpiry значит, что клавишу отпустили и нажали снова.
 	if !p.keyDown(now.Add(100*time.Millisecond + holdExpiry + time.Millisecond)) {
 		t.Fatal("нажатие после потерянного KeyUp должно сохранять текст")
+	}
+}
+
+func TestWatcherReportsHookEnabled(t *testing.T) {
+	w := testWatcher()
+	ready := make(chan error, 1)
+	go w.watch(ready)
+
+	w.events <- hook.Event{Kind: hook.HookEnabled}
+	if err := <-ready; err != nil {
+		t.Fatalf("HookEnabled: %v, ожидалось nil", err)
+	}
+
+	close(w.events)
+	<-w.done
+}
+
+func TestWatcherReportsHookDisabled(t *testing.T) {
+	w := testWatcher()
+	ready := make(chan error, 1)
+	go w.watch(ready)
+
+	w.events <- hook.Event{Kind: hook.HookDisabled}
+	if err := <-ready; !errors.Is(err, ErrHookUnavailable) {
+		t.Fatalf("HookDisabled: %v, ожидалось ErrHookUnavailable", err)
+	}
+
+	<-w.done
+}
+
+func testWatcher() *Watcher {
+	return &Watcher{
+		log:    log.New(io.Discard, "", 0),
+		onCopy: func() {},
+		events: make(chan hook.Event, 1),
+		done:   make(chan struct{}),
 	}
 }
 

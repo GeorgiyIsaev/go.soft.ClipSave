@@ -4,7 +4,7 @@ import (
 	"errors"
 	"runtime"
 
-	clipsave "go.soft.ClipSave"
+	"go.soft.ClipSave/assets"
 	"go.soft.ClipSave/internal/hotkey"
 	"go.soft.ClipSave/internal/logging"
 	"go.soft.ClipSave/internal/notify"
@@ -50,8 +50,8 @@ func Run() error {
 
 	w, err := hotkey.Start(logger, s.Trigger)
 	if err != nil {
-		logger.Printf("старт прерван — глобальный хук Ctrl+C не установлен: %v", err)
-		notify.Show(notifyTitle, "ClipSave не запущен: не удалось установить глобальный перехват Ctrl+C.\n\n"+err.Error())
+		logger.Printf("старт прерван — %v", err)
+		notify.Show(notifyTitle, "ClipSave не запущен.\n\n"+err.Error())
 		s.Stop()
 		return err
 	}
@@ -78,7 +78,7 @@ func Run() error {
 
 func icon() []byte {
 	if runtime.GOOS == "windows" {
-		return clipsave.IconICO
+		return assets.IconICO
 	}
-	return clipsave.IconPNG
+	return assets.IconPNG
 }
