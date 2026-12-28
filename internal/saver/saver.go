@@ -175,7 +175,7 @@ func (s *Saver) ensureDir() error {
 	s.log.Printf("папка сохранения отсутствовала — пересоздана: %s", s.dir)
 	return nil
 }
-.
+
 func (s *Saver) writeNew(text string) (string, error) {
 	now := time.Now()
 

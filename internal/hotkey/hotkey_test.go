@@ -72,6 +72,23 @@ func TestPressTrackerIgnoresX11RepeatPair(t *testing.T) {
 	}
 }
 
+func TestPressTrackerRecoversAfterMissedKeyUp(t *testing.T) {
+	var p pressTracker
+	now := time.Now()
+
+	if !p.keyDown(now) {
+		t.Fatal("первое нажатие должно сохранять текст")
+	}
+	// KeyUp потерялся, но автоповтор ещё идёт — нажатие не новое.
+	if p.keyDown(now.Add(100 * time.Millisecond)) {
+		t.Fatal("автоповтор без KeyUp не должен сохранять текст")
+	}
+	// Пауза больше holdExpiry значит, что клавишу отпустили и нажали снова.
+	if !p.keyDown(now.Add(100*time.Millisecond + holdExpiry + time.Millisecond)) {
+		t.Fatal("нажатие после потерянного KeyUp должно сохранять текст")
+	}
+}
+
 func TestPressTrackerSurvivesKeyUpWithoutKeyDown(t *testing.T) {
 	var p pressTracker
 	now := time.Now()

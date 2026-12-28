@@ -1,6 +1,7 @@
 package hotkey
 
 import (
+	"errors"
 	"log"
 	"sync"
 	"time"
@@ -11,36 +12,52 @@ import (
 const (
 	maskCtrl  uint16 = 1<<1 | 1<<5
 	repeatGap        = 10 * time.Millisecond
+
+	// holdExpiry — максимальный разрыв между повторами KeyDown зажатой
+	// клавиши. Если KeyUp потерялся, следующее KeyDown после такого разрыва
+	// считается новым нажатием, иначе сохранение навсегда заблокируется.
+	holdExpiry = time.Second
+
+	// startTimeout — сколько ждать ответа хука при запуске.
+	startTimeout = 2 * time.Second
 )
+
+// ErrHookUnavailable означает, что глобальный хук клавиатуры не установлен.
+var ErrHookUnavailable = errors.New("не удалось установить глобальный хук Ctrl+C")
 
 var copyKeycode = hook.Keycode["c"]
 
 func ctrlPressed(mask uint16) bool { return mask&maskCtrl != 0 }
 
 type pressTracker struct {
-	held   bool
-	lastUp time.Time
+	held     bool
+	lastUp   time.Time
+	lastDown time.Time
 }
 
 func (p *pressTracker) keyDown(now time.Time) bool {
 	if !p.lastUp.IsZero() && now.Sub(p.lastUp) < repeatGap {
 		p.lastUp = time.Time{}
+		p.lastDown = now
 		p.held = true
 		return false
 	}
 
 	p.lastUp = time.Time{}
-	if p.held {
+	if p.held && now.Sub(p.lastDown) < holdExpiry {
 		// Повторный KeyDown зажатой клавиши (автоповтор Windows).
+		p.lastDown = now
 		return false
 	}
 
 	p.held = true
+	p.lastDown = now
 	return true
 }
 
 func (p *pressTracker) keyUp(now time.Time) {
 	p.held = false
+	p.lastDown = time.Time{}
 	p.lastUp = now
 }
 
@@ -52,7 +69,9 @@ type Watcher struct {
 	stop   sync.Once
 }
 
-func Start(logger *log.Logger, onCopy func()) *Watcher {
+// Start включает глобальный хук Ctrl+C и ждёт подтверждения от системы.
+// Если хук не установлен, возвращает ErrHookUnavailable и останавливает хук.
+func Start(logger *log.Logger, onCopy func()) (*Watcher, error) {
 	w := &Watcher{
 		log:    logger,
 		onCopy: onCopy,
@@ -60,23 +79,43 @@ func Start(logger *log.Logger, onCopy func()) *Watcher {
 		done:   make(chan struct{}),
 	}
 
-	go w.watch()
+	ready := make(chan error, 1)
+	go w.watch(ready)
 
-	return w
+	select {
+	case err := <-ready:
+		if err != nil {
+			return nil, err
+		}
+		return w, nil
+	case <-time.After(startTimeout):
+		hook.End()
+		return nil, ErrHookUnavailable
+	}
 }
 
-func (w *Watcher) watch() {
+func (w *Watcher) watch(ready chan<- error) {
 	defer close(w.done)
 
 	var tracker pressTracker
+	reported := false
 
 	for ev := range w.events {
 		switch ev.Kind {
 		case hook.HookEnabled:
 			tracker = pressTracker{}
 			w.log.Print("глобальный хук Ctrl+C установлен")
+			if !reported {
+				reported = true
+				ready <- nil
+			}
 		case hook.HookDisabled:
 			w.log.Print("не удалось установить глобальный хук Ctrl+C")
+			if !reported {
+				reported = true
+				ready <- ErrHookUnavailable
+			}
+			return
 		case hook.KeyDown:
 			if ev.Keycode != copyKeycode {
 				continue

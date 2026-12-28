@@ -4,5 +4,6 @@
 /.idea/
 /.vscode/
 
-# Образ exe
-/ClipSave/
+# Образ исполняемого файла
+/ClipSave
+/ClipSave.exe

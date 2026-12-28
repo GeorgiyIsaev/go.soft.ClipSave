@@ -48,7 +48,13 @@ func Run() error {
 	s := saver.New(dir, logger)
 	s.Start()
 
-	w := hotkey.Start(logger, s.Trigger)
+	w, err := hotkey.Start(logger, s.Trigger)
+	if err != nil {
+		logger.Printf("старт прерван — глобальный хук Ctrl+C не установлен: %v", err)
+		notify.Show(notifyTitle, "ClipSave не запущен: не удалось установить глобальный перехват Ctrl+C.\n\n"+err.Error())
+		s.Stop()
+		return err
+	}
 
 	tray.Run(tray.Options{
 		Icon:    icon(),
